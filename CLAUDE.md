@@ -65,7 +65,20 @@ Rose 500/400/700 = #E8607F/#F0839B/#B0304F; Sand 100/50 = #F3EEE2/#FBF7EF;
 Teal #16B8A3, Volt #C8E63C, Warning #E39A0B. Raw tokens are `--sp-*` in
 `web/src/app.css`; rose text on light uses `text-rose-ink`; tabular numerals via
 `.sp-stat`/`.sp-fig`. One rose accent per view. Brand source of truth is the
-Claude Design "Sportsona" project.
+"Sportsona" design system in Claude (see `.design-sync/NOTES.md` for the link).
+
+## Athlete and team art
+
+Never a likeness. The picture is built from facts (name, the team's colour
+that season, number, record), so it is right for any season and needs no
+redrawing. Three pieces: `NameArt` (page header — letter weight and lift
+follow results), `KitCard` (team = front of the kit, driver = back; record
+woven in as bars) and `EntityTile` (code + colour bar, for tables). Scoring
+lives in `web/src/lib/art/record.ts`, colour rules in `lib/art/color.ts`, data
+in `sports/f1/services/identity.py`. Team colour = `driver_entries.team_color`
+(FastF1 live timing, usually unreachable) falling back to
+`sports/f1/team_colors.py`. Rules: `.design-sync/ds-bundle/guidelines/athlete-art.md`.
+A new sport supplies a score function and one kit outline.
 
 ## Data facts
 

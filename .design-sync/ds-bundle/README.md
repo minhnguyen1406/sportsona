@@ -84,11 +84,28 @@ contrast colour via `currentColor`; the head is always rose.
 
 Never stretch, outline, reorder or close the gap under the head.
 
+## Athlete and team art
+
+Athletes and teams are never drawn as likenesses. Their picture is made from
+facts: the name, the team's colour for that season, the number, and the
+season's record. Three pieces, one per size:
+
+- **Name as art** (page headers): the name set large, each letter's weight
+  (300–900) and lift following the results it stands for.
+- **The kit** (cards): the team is the front of its kit, the player is the
+  back with name and number; the record is woven in as a row of bars.
+- **Avatar tile** (tables and lists): the short code on a neutral tile with a
+  bar in the team's colour.
+
+No faces, no skin tones, no real liveries, logos or personal helmet designs.
+Full rules, geometry and the per-sport kit list: `guidelines/athlete-art.md`.
+
 ## Where the truth lives
 
 - `styles.css` — entry stylesheet (fonts, tokens, Tailwind mapping, numeral classes).
 - `tokens/tokens.css` — every token, light and dark, commented with hexes.
 - `guidelines/brand.md` — palette, contrast rules, type scale, layout patterns, do/don't.
+- `guidelines/athlete-art.md` — how athletes and teams are pictured: the name as art, the kit, the avatar tile.
 
 ## One idiomatic snippet
 

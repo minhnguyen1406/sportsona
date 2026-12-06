@@ -32,22 +32,39 @@ and the `@theme` block in `styles.css` are extracted from it verbatim; the
 guidelines and README are hand-written from the v3 handoff
 (`design_handoff_rebrand/README.md` in the project).
 
-## Re-sync
+## Where the design system lives now (moved 2026-11-18)
 
-No converter/anchor for this shape — re-sync is manual:
+Standalone Claude Design closed on 2026-12-14 and the project moved into
+Claude as a Design System artifact:
+
+- Design system: https://claude.ai/artifact/3ZmPavWsxDJ9mjJrWiLfqL
+- Athlete art exploration canvas: https://claude.ai/artifact/3C2HokGeunuEtNUNHW5QLq
+
+The old project (`projectId` in `config.json`) is read-only. `/design-sync`
+cannot push to the moved system, so the upload route this file used to
+describe is gone.
+
+## Updating it
+
+Edit the design system's files directly from a Claude Code session (the
+Artifact tool, publishing changed files under `project/`):
+
 1. Regenerate `ds-bundle/tokens/tokens.css` and `ds-bundle/styles.css` from
-   `web/src/app.css`; update `guidelines/brand.md` + `README.md` if rules changed.
+   `web/src/app.css`; update `guidelines/*.md` + `README.md` if rules changed.
 2. Check every token/class named in `README.md` exists in the bundle CSS.
-3. `finalize_plan` with `localDir: .design-sync/ds-bundle`, writes limited to
-   `styles.css`, `README.md`, `tokens/**`, `fonts/**`, `guidelines/**`,
-   `_ds_needs_recompile`; deletes only for bundle files that were removed.
-4. `write_files` (sentinel first and last), then `delete_files`.
+3. Publish the changed files to the design system at the same paths
+   (`project/styles.css`, `project/tokens/tokens.css`, `project/guidelines/…`,
+   `project/README.md`). Its README carries a "Moved to Claude" appendix that
+   is not in this repo's copy — keep it when replacing the README.
+4. Canvases keep their own copy of the fonts and tokens under
+   `project/ds/sportsona/`; refresh a canvas separately if it matters.
 
-**Never touch anything else in the project** — the root-level `Sportsona *.html`
+`ds-bundle/` in this repo is the reference copy. `guidelines/athlete-art.md`
+is the rule sheet for the name-as-art header, the kit card and the avatar tile.
+
+**Never touch anything else in the design system** — the `Sportsona *.html`
 explorations, `design_handoff_rebrand/`, and the loose `sportsona-*.css` files
 are the owner's own design work, not sync output.
-
-Project id is pinned in `config.json`.
 
 ## If we ever want real components in Claude Design
 
