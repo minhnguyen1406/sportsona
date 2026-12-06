@@ -16,6 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import Constructor, Driver, DriverEntry, Race, RaceResult
+from app.sports.f1.team_colors import default_team_color
 
 
 class IdentityError(Exception):
@@ -88,7 +89,7 @@ def driver_identity(db: Session, driver_id: str, season: int | None = None) -> d
         "constructor": {
             "constructor_id": constructor_id,
             "name": constructor.name if constructor else constructor_id,
-            "color": entry.team_color if entry else None,
+            "color": (entry.team_color if entry else None) or default_team_color(constructor_id),
         },
         "rounds": [
             {
@@ -125,7 +126,7 @@ def constructor_identity(db: Session, constructor_id: str, season: int | None = 
         .order_by(DriverEntry.driver_number.asc())
         .all()
     )
-    color = next((e.team_color for e in entries if e.team_color), None)
+    color = next((e.team_color for e in entries if e.team_color), None) or default_team_color(constructor_id)
     return {
         "constructor_id": constructor.constructor_id,
         "name": constructor.name,

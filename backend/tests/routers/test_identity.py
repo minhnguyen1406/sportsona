@@ -75,6 +75,17 @@ class TestDriverIdentity:
 
         assert client.get("/api/v1/f1/drivers/charles_leclerc/identity?season=2019").status_code == 404
 
+    def test_falls_back_to_default_team_colour(self, client, db_session):
+        """Live timing is often unreachable, so entries usually have no
+        colour; the known-teams table fills in."""
+        _seed_season(db_session, color=None)
+
+        driver = client.get("/api/v1/f1/drivers/charles_leclerc/identity").json()
+        team = client.get("/api/v1/f1/constructors/ferrari/identity").json()
+
+        assert driver["constructor"]["color"] == "#E80020"
+        assert team["color"] == "#E80020"
+
     def test_missing_entry_leaves_code_number_colour_null(self, client, db_session):
         """Pre-2018 seasons and partial syncs have results but no entry row."""
         make_season(db_session, 2012)
