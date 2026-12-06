@@ -47,5 +47,9 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
+      # web/.env is not committed, so the public env var the code imports has
+      # to be supplied here or the import fails to typecheck.
       - name: Typecheck
         run: yarn typecheck
+        env:
+          PUBLIC_API_BASE_URL: http://localhost:8000
