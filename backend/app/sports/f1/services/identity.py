@@ -56,6 +56,23 @@ def _results(db: Session, column, entity_id: str, season: int) -> list[tuple[Rac
     )
 
 
+def season_marks(db: Session, season: int) -> tuple[dict[str, dict], dict[str, str | None]]:
+    """Avatar data for every driver and team in a season, for list views.
+
+    Returns ``(by_driver, colour_by_constructor)`` from one query over the
+    season's entries, so a standings table doesn't issue a lookup per row.
+    A driver who changed team mid-season keeps the mark of their latest entry.
+    """
+    entries = db.query(DriverEntry).filter(DriverEntry.season == season).order_by(DriverEntry.id.asc()).all()
+    by_driver: dict[str, dict] = {}
+    by_constructor: dict[str, str | None] = {}
+    for e in entries:
+        color = e.team_color or default_team_color(e.constructor_id)
+        by_driver[e.driver_id] = {"code": e.driver_code, "team_color": color}
+        by_constructor[e.constructor_id] = by_constructor.get(e.constructor_id) or color
+    return by_driver, by_constructor
+
+
 def driver_identity(db: Session, driver_id: str, season: int | None = None) -> dict:
     driver = db.query(Driver).filter(Driver.driver_id == driver_id).first()
     if driver is None:

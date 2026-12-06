@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic import BaseModel
 
 from app.sports.f1.schemas.driver import DriverResponse
@@ -12,6 +14,10 @@ class DriverStandingResponse(BaseModel):
     points: float
     wins: int
     driver: DriverResponse
+    # What the row's avatar tile draws (see services/identity.py). None for
+    # seasons with no entry list or no known team colour.
+    code: Optional[str] = None
+    team_color: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -24,5 +30,6 @@ class ConstructorStandingResponse(BaseModel):
     points: float
     wins: int
     constructor: ConstructorResponse
+    color: Optional[str] = None
 
     model_config = {"from_attributes": True}

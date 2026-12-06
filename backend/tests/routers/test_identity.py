@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from app.models import DriverEntry
 from app.sports.f1.services.identity import is_classified
-from tests._seed import make_circuit, make_constructor, make_driver, make_race, make_race_result, make_season
+from tests._seed import (
+    make_circuit,
+    make_constructor,
+    make_constructor_standing,
+    make_driver,
+    make_driver_standing,
+    make_race,
+    make_race_result,
+    make_season,
+)
 
 
 def _seed_season(db, *, season=2025, color="#E80020"):
@@ -119,3 +128,36 @@ class TestConstructorIdentity:
 
     def test_unknown_constructor_is_404(self, client):
         assert client.get("/api/v1/f1/constructors/nobody/identity").status_code == 404
+
+
+class TestStandingsCarryAvatarData:
+    """Standings rows include what their avatar tile draws, so the table
+    doesn't need a second request per row."""
+
+    def test_driver_rows_carry_code_and_team_colour(self, client, db_session):
+        _seed_season(db_session)
+        make_driver_standing(db_session, season=2025, round_number=2, driver_id="charles_leclerc")
+        db_session.commit()
+
+        row = client.get("/api/v1/f1/seasons/2025/standings/drivers").json()[0]
+
+        assert (row["code"], row["team_color"]) == ("LEC", "#E80020")
+
+    def test_constructor_rows_carry_colour(self, client, db_session):
+        _seed_season(db_session, color=None)
+        make_constructor_standing(db_session, season=2025, round_number=2, constructor_id="ferrari")
+        db_session.commit()
+
+        row = client.get("/api/v1/f1/seasons/2025/standings/constructors").json()[0]
+
+        assert row["color"] == "#E80020"
+
+    def test_season_without_entries_leaves_them_null(self, client, db_session):
+        make_season(db_session, 2012)
+        make_driver(db_session, "kimi", "Kimi", "Räikkönen")
+        make_driver_standing(db_session, season=2012, round_number=1, driver_id="kimi")
+        db_session.commit()
+
+        row = client.get("/api/v1/f1/seasons/2012/standings/drivers").json()[0]
+
+        assert (row["code"], row["team_color"]) == (None, None)

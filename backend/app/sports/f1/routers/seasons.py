@@ -10,6 +10,8 @@ from app.sports.f1.schemas import (
     DriverStandingResponse,
     ConstructorStandingResponse,
 )
+from app.sports.f1.services import identity
+from app.sports.f1.team_colors import default_team_color
 
 router = APIRouter()
 
@@ -59,7 +61,11 @@ def get_driver_standings(
         .order_by(DriverStanding.position)
         .all()
     )
-    return standings
+    marks, _ = identity.season_marks(db, year)
+    return [
+        DriverStandingResponse.model_validate(s).model_copy(update=marks.get(s.driver_id, {}))
+        for s in standings
+    ]
 
 
 @router.get("/seasons/{year}/standings/constructors", response_model=list[ConstructorStandingResponse])
@@ -85,4 +91,10 @@ def get_constructor_standings(
         .order_by(ConstructorStanding.position)
         .all()
     )
-    return standings
+    _, colors = identity.season_marks(db, year)
+    return [
+        ConstructorStandingResponse.model_validate(s).model_copy(
+            update={"color": colors.get(s.constructor_id) or default_team_color(s.constructor_id)}
+        )
+        for s in standings
+    ]
