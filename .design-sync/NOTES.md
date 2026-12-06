@@ -34,7 +34,7 @@ guidelines and README are hand-written from the v3 handoff
 
 ## Where the design system lives now (moved 2026-11-18)
 
-Standalone Claude Design closed on 2026-12-14 and the project moved into
+Standalone Claude Design closes by 2026-12-14, and the project has moved into
 Claude as a Design System artifact:
 
 - Design system: https://claude.ai/artifact/3ZmPavWsxDJ9mjJrWiLfqL
