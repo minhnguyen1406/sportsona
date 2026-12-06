@@ -14,6 +14,7 @@ cd web && yarn typecheck                  # svelte-check — must be 0 errors, 0
 docker exec sportsona-backend sh -c "pip install -q pytest pytest-mock; python -m pytest tests/ -q"
 docker exec sportsona-backend alembic upgrade head
 docker exec sportsona-backend python -m scripts.sync_f1_data --year 2026 --results --qualifying --sprints --standings
+docker exec -d sportsona-backend sh -c 'python -u -m scripts.backfill_history > /app/cache/backfill.log 2>&1'   # full history; paced + resumable
 ```
 
 Backend hot-reloads (code is volume-mounted). Anthropic key lives in the
