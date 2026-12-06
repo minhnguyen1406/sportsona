@@ -584,6 +584,45 @@ class TestSyncRaceResultsModern:
         assert db_session.query(Constructor).filter_by(constructor_id="haas_f1_team").count() == 1
         assert db_session.query(RaceResult).one().driver_id == "ryo_hirakawa"
 
+    def test_creates_season_entry_with_number_code_and_colour(self, service, mock_fastf1, db_session):
+        """Results are the only place a mid-season arrival shows up, so they
+        must leave behind a full entry — the art needs number, code, colour."""
+        _seed_race(db_session, service)
+        mock_fastf1.get_session.return_value = fastf1_session(fastf1_session_results([
+            {"first_name": "Ryo", "last_name": "Hirakawa", "team": "Haas F1 Team",
+             "driver_number": "50", "abbreviation": "HIR", "team_color": "b6babd"},
+        ]))
+
+        service._sync_race_results_modern(2024, 1)
+
+        entry = db_session.query(DriverEntry).filter_by(driver_id="ryo_hirakawa").one()
+        assert (entry.season, entry.constructor_id) == (2024, "haas_f1_team")
+        assert (entry.driver_number, entry.driver_code) == (50, "HIR")
+        assert entry.team_color == "#B6BABD"
+
+    def test_fills_colour_on_existing_entry_without_duplicating(self, service, mock_fastf1, db_session):
+        _seed_race(db_session, service)
+        service._ensure_driver_exists("max_verstappen", "Max", "Verstappen")
+        service._ensure_constructor_exists("red_bull_racing", "Red Bull Racing")
+        db_session.add(DriverEntry(season=2024, driver_id="max_verstappen", constructor_id="red_bull_racing",
+                                   driver_number=1, driver_code="VER"))
+        db_session.commit()
+        mock_fastf1.get_session.return_value = fastf1_session(fastf1_session_results([{"team_color": "3671C6"}]))
+
+        service._sync_race_results_modern(2024, 1)
+
+        entry = db_session.query(DriverEntry).one()
+        assert entry.team_color == "#3671C6"
+
+    @pytest.mark.parametrize("raw", ["", "not-a-colour", NAN, None])
+    def test_unusable_team_colour_is_stored_as_null(self, service, mock_fastf1, db_session, raw):
+        _seed_race(db_session, service)
+        mock_fastf1.get_session.return_value = fastf1_session(fastf1_session_results([{"team_color": raw}]))
+
+        service._sync_race_results_modern(2024, 1)
+
+        assert db_session.query(DriverEntry).one().team_color is None
+
     def test_stores_lap_count_from_laps_column(self, service, mock_fastf1, db_session):
         """FastF1 calls the column ``Laps``; reading only the old
         ``NumberOfLaps`` name stored NULL for every modern result."""

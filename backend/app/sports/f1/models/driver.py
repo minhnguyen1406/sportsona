@@ -32,6 +32,10 @@ class DriverEntry(Base):
     constructor_id = Column(String, ForeignKey(f"{SCHEMA}.constructors.constructor_id"), nullable=False)
     driver_number = Column(Integer)
     driver_code = Column(String(3))  # e.g., "VER"
+    # The team's colour that season as "#RRGGBB" (FastF1, 2018+; NULL before).
+    # Lives here because this row is the (season, constructor) pairing —
+    # teams repaint between seasons, so it can't sit on the constructor.
+    team_color = Column(String(7))
 
     # Relationships
     driver = relationship("Driver")

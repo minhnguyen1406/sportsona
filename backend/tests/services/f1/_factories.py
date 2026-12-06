@@ -36,7 +36,7 @@ def fastf1_session_results(rows: list[dict]) -> pd.DataFrame:
 
     Each row dict may set: ``first_name``, ``last_name``, ``team``,
     ``country_code``, ``driver_number``, ``abbreviation``, ``position``,
-    ``grid``, ``points``, ``laps``, ``time``, ``status``.
+    ``grid``, ``points``, ``laps``, ``time``, ``status``, ``team_color``.
     """
     out = []
     for r in rows:
@@ -47,6 +47,7 @@ def fastf1_session_results(rows: list[dict]) -> pd.DataFrame:
             "CountryCode": r.get("country_code", "NED"),
             "DriverNumber": r.get("driver_number", "1"),
             "Abbreviation": r.get("abbreviation", "VER"),
+            "TeamColor": r.get("team_color", "3671C6"),
             "Position": r.get("position", 1.0),
             "GridPosition": r.get("grid", 1.0),
             "Points": r.get("points", 25.0),

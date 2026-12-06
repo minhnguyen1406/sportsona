@@ -1,3 +1,5 @@
+import re
+
 import fastf1
 from fastf1.ergast import Ergast
 import pandas as pd
@@ -39,6 +41,21 @@ def _format_lap_time(value) -> str | None:
 MODERN_ERA_START = 2018
 
 
+_HEX_COLOR = re.compile(r'^[0-9A-Fa-f]{6}$')
+
+
+def _team_color(row) -> str | None:
+    """The team's colour from a FastF1 results row, as ``#RRGGBB``.
+
+    FastF1 gives a bare six-digit hex (``E80020``), and an empty string or NaN
+    when it has none; anything that isn't a clean hex is treated as missing.
+    """
+    value = row.get('TeamColor')
+    if not isinstance(value, str) or not _HEX_COLOR.match(value):
+        return None
+    return f'#{value.upper()}'
+
+
 def _lap_count(row) -> int | None:
     """Laps completed, from a FastF1 results row.
 
@@ -66,6 +83,9 @@ class F1DataService:
         self._known_driver_ids: set[str] | None = None
         self._known_constructor_ids: set[str] | None = None
         self._known_circuit_ids: set[str] | None = None
+        # Driver entries per season, keyed (driver_id, constructor_id); loaded
+        # on first use so every results row doesn't re-query the season.
+        self._entries_by_season: dict[int, dict[tuple[str, str], DriverEntry]] = {}
 
     def _driver_id_exists(self, driver_id: str) -> bool:
         if self._known_driver_ids is None:
@@ -209,9 +229,9 @@ class F1DataService:
             return ergast_id
         return long_form
 
-    def _resolve_modern_participant(self, row) -> tuple[str, str]:
+    def _resolve_modern_participant(self, row, year: int) -> tuple[str, str]:
         """Resolve a FastF1 session-results row to (driver_id, constructor_id),
-        inserting either row if it is unknown.
+        inserting the driver, constructor and season entry if unknown.
 
         The modern entry list is built from round 1 only, so a driver who first
         appears mid-season (reserve call-up, seat swap) is not in f1.drivers
@@ -225,7 +245,38 @@ class F1DataService:
             driver_id, row['FirstName'], row['LastName'], row.get('CountryCode')
         )
         self._ensure_constructor_exists(constructor_id, row['TeamName'])
+        self._ensure_modern_entry(year, driver_id, constructor_id, row)
         return driver_id, constructor_id
+
+    def _ensure_modern_entry(self, year: int, driver_id: str, constructor_id: str, row) -> bool:
+        """Make sure the (season, driver, constructor) entry exists and carries
+        the team colour. Returns True when a new entry was inserted.
+
+        Entries used to come from round 1 only, so a mid-season arrival had
+        results but no entry — no number, no code, no colour. An existing
+        entry is only touched to fill or correct its colour.
+        """
+        entries = self._entries_by_season.get(year)
+        if entries is None:
+            entries = self._entries_by_season[year] = self._existing_driver_entries(year)
+        color = _team_color(row)
+        entry = entries.get((driver_id, constructor_id))
+        if entry is not None:
+            if color and entry.team_color != color:
+                entry.team_color = color
+            return False
+        number = row.get('DriverNumber')
+        entry = DriverEntry(
+            season=year,
+            driver_id=driver_id,
+            constructor_id=constructor_id,
+            driver_number=int(number) if number and not pd.isna(number) else None,
+            driver_code=row.get('Abbreviation') or None,
+            team_color=color,
+        )
+        self.db.add(entry)
+        entries[(driver_id, constructor_id)] = entry
+        return True
 
     def sync_season(self, year: int) -> dict:
         """Sync all data for a season."""
@@ -385,7 +436,6 @@ class F1DataService:
         # upstream 500 calls/h budget within a few rounds.
         session.load(laps=False, telemetry=False, weather=False, messages=False)
 
-        existing_entries = self._existing_driver_entries(year)
         entries: list[DriverEntry] = []
         seen_constructors: set[str] = set()
         seen_drivers: set[str] = set()
@@ -413,18 +463,8 @@ class F1DataService:
                 )
                 seen_drivers.add(driver_id)
 
-            key = (driver_id, constructor_id)
-            if key not in existing_entries:
-                entry = DriverEntry(
-                    season=year,
-                    driver_id=driver_id,
-                    constructor_id=constructor_id,
-                    driver_number=int(result['DriverNumber']) if result['DriverNumber'] else None,
-                    driver_code=result['Abbreviation']
-                )
-                self.db.add(entry)
-                existing_entries[key] = entry
-                entries.append(entry)
+            if self._ensure_modern_entry(year, driver_id, constructor_id, result):
+                entries.append(self._entries_by_season[year][(driver_id, constructor_id)])
 
         self.db.flush()
         return list(seen_drivers), list(seen_constructors), entries
@@ -558,7 +598,7 @@ class F1DataService:
         for _, result in session.results.iterrows():
             # Same ASCII-folding resolver as _sync_drivers_modern so race
             # results land on the same id as the driver row.
-            driver_id, constructor_id = self._resolve_modern_participant(result)
+            driver_id, constructor_id = self._resolve_modern_participant(result, year)
             if driver_id in seen:
                 continue  # two upstream rows collapsed onto one canonical id
             seen.add(driver_id)
@@ -681,7 +721,7 @@ class F1DataService:
         seen: set[str] = set()
 
         for _, result in session.results.iterrows():
-            driver_id, constructor_id = self._resolve_modern_participant(result)
+            driver_id, constructor_id = self._resolve_modern_participant(result, year)
             if driver_id in seen:
                 continue
             seen.add(driver_id)
@@ -745,7 +785,7 @@ class F1DataService:
         seen: set[str] = set()
 
         for _, row in session.results.iterrows():
-            driver_id, constructor_id = self._resolve_modern_participant(row)
+            driver_id, constructor_id = self._resolve_modern_participant(row, year)
             if driver_id in seen:
                 continue
             seen.add(driver_id)
