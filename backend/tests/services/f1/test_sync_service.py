@@ -584,6 +584,27 @@ class TestSyncRaceResultsModern:
         assert db_session.query(Constructor).filter_by(constructor_id="haas_f1_team").count() == 1
         assert db_session.query(RaceResult).one().driver_id == "ryo_hirakawa"
 
+    def test_stores_lap_count_from_laps_column(self, service, mock_fastf1, db_session):
+        """FastF1 calls the column ``Laps``; reading only the old
+        ``NumberOfLaps`` name stored NULL for every modern result."""
+        _seed_race(db_session, service)
+        mock_fastf1.get_session.return_value = fastf1_session(fastf1_session_results([{"laps": 57.0}]))
+
+        service._sync_race_results_modern(2024, 1)
+
+        assert db_session.query(RaceResult).one().laps == 57
+
+    def test_loads_classification_only(self, service, mock_fastf1, db_session):
+        """Laps/telemetry/weather are dozens of extra requests per session and
+        exhaust the upstream hourly budget — results must not ask for them."""
+        _seed_race(db_session, service)
+        session = fastf1_session(fastf1_session_results([{}]))
+        mock_fastf1.get_session.return_value = session
+
+        service._sync_race_results_modern(2024, 1)
+
+        session.load.assert_called_once_with(laps=False, telemetry=False, weather=False, messages=False)
+
     def test_dnf_yields_status_R_and_null_position(self, service, mock_fastf1, db_session):
         _seed_race(db_session, service)
         mock_fastf1.get_session.return_value = fastf1_session(fastf1_session_results([

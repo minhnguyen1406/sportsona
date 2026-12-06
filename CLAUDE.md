@@ -75,6 +75,11 @@ Claude Design "Sportsona" project.
   `sports/f1/services/sync_service.py`. Ergast rate-limits — back off.
 - Nightly sync at 04:00 UTC (`scripts/scheduled_sync.py`); on boot it
   self-heals missed race weekends and emails `ALERT_EMAIL` on failures.
+  Between nightly runs it re-checks hourly (`STALE_RECHECK_MINUTES`) and syncs
+  only rounds with no results, so a finished race appears within the hour.
+- FastF1 self-limits to 500 calls/h. Result syncs must load classification
+  only (`laps=False, telemetry=False, …`) — a bare `session.load()` burns the
+  budget in a few rounds and later rounds silently return 0 rows.
 - Circuit names for modern seasons come from FastF1 `Location`, never the
   sponsored `OfficialEventName`.
 - `/ask` answers are cached 24h (in-process LRU + DB table, both TTL'd) and

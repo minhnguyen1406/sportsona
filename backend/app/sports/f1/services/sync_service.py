@@ -39,6 +39,20 @@ def _format_lap_time(value) -> str | None:
 MODERN_ERA_START = 2018
 
 
+def _lap_count(row) -> int | None:
+    """Laps completed, from a FastF1 results row.
+
+    FastF1 names the column ``Laps``; ``NumberOfLaps`` is kept as a fallback
+    for older releases. Reading only the old name silently stored NULL for
+    every modern result.
+    """
+    for key in ('Laps', 'NumberOfLaps'):
+        value = row.get(key)
+        if value is not None and not pd.isna(value):
+            return int(value)
+    return None
+
+
 class F1DataService:
     def __init__(self, db: Session):
         self.db = db
@@ -366,7 +380,10 @@ class F1DataService:
             return [], [], []
 
         session = fastf1.get_session(year, first_round, 'R')
-        session.load()
+        # Classification only. A bare load() also pulls laps, telemetry and
+        # weather — dozens of requests per session — which exhausts the
+        # upstream 500 calls/h budget within a few rounds.
+        session.load(laps=False, telemetry=False, weather=False, messages=False)
 
         existing_entries = self._existing_driver_entries(year)
         entries: list[DriverEntry] = []
@@ -530,7 +547,8 @@ class F1DataService:
     def _sync_race_results_modern(self, year: int, round_number: int) -> list[RaceResult]:
         """Sync race results using FastF1 (2018+)."""
         session = fastf1.get_session(year, round_number, 'R')
-        session.load()
+        # Classification only — see _sync_drivers_modern for why.
+        session.load(laps=False, telemetry=False, weather=False, messages=False)
 
         race = self._get_race_or_raise(year, round_number)
         existing = self._existing_race_results(race.id)
@@ -554,7 +572,7 @@ class F1DataService:
                 'position': int(position) if position and not pd.isna(position) else None,
                 'position_text': str(int(position)) if position and not pd.isna(position) else 'R',
                 'points': float(result['Points']) if result['Points'] else 0,
-                'laps': int(result['NumberOfLaps']) if 'NumberOfLaps' in result and result['NumberOfLaps'] else None,
+                'laps': _lap_count(result),
                 'time': str(result['Time']) if pd.notna(result.get('Time')) else None,
                 'status': result['Status'],
             }, existing))
@@ -677,7 +695,7 @@ class F1DataService:
                 'position': int(position) if position and not pd.isna(position) else None,
                 'position_text': str(int(position)) if position and not pd.isna(position) else 'R',
                 'points': float(result['Points']) if result['Points'] else 0,
-                'laps': int(result['NumberOfLaps']) if 'NumberOfLaps' in result and result['NumberOfLaps'] else None,
+                'laps': _lap_count(result),
                 'time': str(result['Time']) if pd.notna(result.get('Time')) else None,
                 'status': result['Status'],
             }, existing))

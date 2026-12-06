@@ -50,7 +50,7 @@ def fastf1_session_results(rows: list[dict]) -> pd.DataFrame:
             "Position": r.get("position", 1.0),
             "GridPosition": r.get("grid", 1.0),
             "Points": r.get("points", 25.0),
-            "NumberOfLaps": r.get("laps", 50.0),
+            "Laps": r.get("laps", 50.0),
             "Time": r.get("time", "1:30:00"),
             "Status": r.get("status", "Finished"),
         })
