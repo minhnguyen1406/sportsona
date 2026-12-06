@@ -84,6 +84,9 @@ export interface DriverStandingResponse {
   points: number;
   wins: number;
   driver: DriverResponse;
+  /** Avatar data for the row's tile; null for seasons without an entry list. */
+  code: string | null;
+  team_color: string | null;
 }
 
 export interface ConstructorStandingResponse {
@@ -94,6 +97,7 @@ export interface ConstructorStandingResponse {
   points: number;
   wins: number;
   constructor: ConstructorResponse;
+  color: string | null;
 }
 
 export const f1Api = {

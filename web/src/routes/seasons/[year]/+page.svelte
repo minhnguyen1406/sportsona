@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import Alert from '$lib/components/ui/Alert.svelte';
+  import EntityTile from '$lib/components/EntityTile.svelte';
+  import { teamCode } from '$lib/art/record';
   import Card from '$lib/components/ui/Card.svelte';
   import Skeleton from '$lib/components/ui/Skeleton.svelte';
   import TitleMathCard from '$lib/components/TitleMathCard.svelte';
@@ -17,10 +19,15 @@
 
   // Populate the follow sets so a signed-in user's followed drivers/teams
   // stand out (rose row) in the standings. No-ops when logged out.
-  onMount(() => follows.hydrate());
-
   type Tab = 'races' | 'drivers' | 'constructors';
   let tab = $state<Tab>('races');
+
+  onMount(() => {
+    follows.hydrate();
+    // `?tab=drivers` opens straight on a standings table, so it can be linked to.
+    const wanted = $page.url.searchParams.get('tab');
+    if (wanted === 'drivers' || wanted === 'constructors') tab = wanted;
+  });
 
   let races = $state<RaceResponse[]>([]);
   let driverStandings = $state<DriverStandingResponse[]>([]);
@@ -151,11 +158,12 @@
                 {@const followed = follows.isFollowingDriver(s.driver.driver_id)}
                 <tr class="hover:bg-muted/30 {followed ? 'bg-accent/10' : ''}">
                   <td class="px-4 py-3 sp-fig {followed ? 'text-rose-ink' : ''}">{s.position}</td>
-                  <td class="px-4 py-3">
+                  <td class="px-4 py-2">
                     <a
                       href="/drivers/{s.driver.driver_id}"
-                      class="hover:text-primary {followed ? 'font-extrabold' : 'font-medium'}"
+                      class="flex items-center gap-3 hover:text-primary {followed ? 'font-extrabold' : 'font-medium'}"
                     >
+                      <EntityTile code={s.code ?? s.driver.family_name} color={s.team_color} size={32} />
                       {s.driver.given_name} {s.driver.family_name}
                     </a>
                   </td>
@@ -188,11 +196,12 @@
                 {@const followed = follows.isFollowingConstructor(s.constructor.constructor_id)}
                 <tr class="hover:bg-muted/30 {followed ? 'bg-accent/10' : ''}">
                   <td class="px-4 py-3 sp-fig {followed ? 'text-rose-ink' : ''}">{s.position}</td>
-                  <td class="px-4 py-3">
+                  <td class="px-4 py-2">
                     <a
                       href="/constructors/{s.constructor.constructor_id}"
-                      class="hover:text-primary {followed ? 'font-extrabold' : 'font-medium'}"
+                      class="flex items-center gap-3 hover:text-primary {followed ? 'font-extrabold' : 'font-medium'}"
                     >
+                      <EntityTile code={teamCode(s.constructor.name)} color={s.color} size={32} />
                       {s.constructor.name}
                     </a>
                   </td>
