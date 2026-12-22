@@ -567,6 +567,31 @@ class TestSyncRaceResultsModern:
         assert rr.points == 25.0
         assert rr.status == "Finished"
 
+    def test_drivers_without_a_classification_are_not_saved(self, service, mock_fastf1, db_session):
+        """FastF1 answers with bare driver rows when the results API is down;
+        storing them would overwrite real results and look like a done race."""
+        race = _seed_race(db_session, service)
+        db_session.add(RaceResult(race_id=race.id, driver_id="max_verstappen",
+                                  constructor_id="red_bull_racing", position=1, points=25.0))
+        db_session.commit()
+        mock_fastf1.get_session.return_value = fastf1_session(fastf1_session_results([
+            {"position": NAN, "points": NAN, "status": ""},
+        ]))
+
+        assert service._sync_race_results_modern(2024, 1) == []
+
+        kept = db_session.query(RaceResult).one()
+        assert (kept.position, kept.points) == (1, 25.0)
+
+    def test_missing_points_are_stored_as_zero(self, service, mock_fastf1, db_session):
+        """NaN is truthy, and one stored NaN poisons every SUM over the column."""
+        _seed_race(db_session, service)
+        mock_fastf1.get_session.return_value = fastf1_session(fastf1_session_results([{"points": NAN}]))
+
+        service._sync_race_results_modern(2024, 1)
+
+        assert db_session.query(RaceResult).one().points == 0
+
     def test_creates_mid_season_driver_and_constructor(self, service, mock_fastf1, db_session):
         """A driver absent from the round-1 entry list must be inserted with
         the result — on Postgres the missing row fails the driver_id FK."""

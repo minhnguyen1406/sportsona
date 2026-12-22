@@ -1,3 +1,4 @@
+import logging
 import re
 
 import fastf1
@@ -19,6 +20,9 @@ from app.models import (
     DriverStanding,
     ConstructorStanding,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def _format_lap_time(value) -> str | None:
@@ -54,6 +58,22 @@ def _team_color(row) -> str | None:
     if not isinstance(value, str) or not _HEX_COLOR.match(value):
         return None
     return f'#{value.upper()}'
+
+
+def _classification(session, label: str):
+    """The session's result rows, or none when upstream had no classification.
+
+    When the results API can't be reached FastF1 still returns the driver
+    list, with every position and status blank. Saving that would store a race nobody
+    finished and hide the round from every "what is missing" check, so it is
+    treated the same as an empty answer.
+    """
+    results = session.results
+    blank = results["Position"].isna() & results["Status"].fillna("").eq("")
+    if len(results) and blank.all():
+        logger.warning("%s: upstream returned drivers but no classification, nothing saved", label)
+        return results.iloc[0:0]
+    return results
 
 
 def _lap_count(row) -> int | None:
@@ -595,7 +615,7 @@ class F1DataService:
         results: list[RaceResult] = []
         seen: set[str] = set()
 
-        for _, result in session.results.iterrows():
+        for _, result in _classification(session, f"{year} R{round_number} results").iterrows():
             # Same ASCII-folding resolver as _sync_drivers_modern so race
             # results land on the same id as the driver row.
             driver_id, constructor_id = self._resolve_modern_participant(result, year)
@@ -611,7 +631,7 @@ class F1DataService:
                 'grid_position': int(grid) if grid and not pd.isna(grid) else None,
                 'position': int(position) if position and not pd.isna(position) else None,
                 'position_text': str(int(position)) if position and not pd.isna(position) else 'R',
-                'points': float(result['Points']) if result['Points'] else 0,
+                'points': float(result['Points']) if pd.notna(result['Points']) else 0,
                 'laps': _lap_count(result),
                 'time': str(result['Time']) if pd.notna(result.get('Time')) else None,
                 'status': result['Status'],
@@ -720,7 +740,7 @@ class F1DataService:
         results: list[SprintResult] = []
         seen: set[str] = set()
 
-        for _, result in session.results.iterrows():
+        for _, result in _classification(session, f"{year} R{round_number} sprint").iterrows():
             driver_id, constructor_id = self._resolve_modern_participant(result, year)
             if driver_id in seen:
                 continue
@@ -734,7 +754,7 @@ class F1DataService:
                 'grid_position': int(grid) if grid and not pd.isna(grid) else None,
                 'position': int(position) if position and not pd.isna(position) else None,
                 'position_text': str(int(position)) if position and not pd.isna(position) else 'R',
-                'points': float(result['Points']) if result['Points'] else 0,
+                'points': float(result['Points']) if pd.notna(result['Points']) else 0,
                 'laps': _lap_count(result),
                 'time': str(result['Time']) if pd.notna(result.get('Time')) else None,
                 'status': result['Status'],
@@ -784,7 +804,7 @@ class F1DataService:
         results: list[QualifyingResult] = []
         seen: set[str] = set()
 
-        for _, row in session.results.iterrows():
+        for _, row in _classification(session, f"{year} R{round_number} qualifying").iterrows():
             driver_id, constructor_id = self._resolve_modern_participant(row, year)
             if driver_id in seen:
                 continue

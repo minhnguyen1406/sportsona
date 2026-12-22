@@ -86,7 +86,10 @@ def _rounds_missing_results() -> list[int] | None:
             .filter(
                 Race.season == _current_season(),
                 Race.date <= date.today(),
-                ~db.query(RaceResult.id).filter(RaceResult.race_id == Race.id).exists(),
+                # A row without a position is a placeholder, not a result.
+                ~db.query(RaceResult.id)
+                .filter(RaceResult.race_id == Race.id, RaceResult.position.isnot(None))
+                .exists(),
             )
             .order_by(Race.round)
             .all()

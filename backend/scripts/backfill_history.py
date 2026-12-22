@@ -123,7 +123,14 @@ def backfill_season(db, service, year: int, *, with_results: bool, unit) -> None
     def done(model) -> set[int]:
         if not race_ids:
             return set()
-        return {row[0] for row in db.query(model.race_id).filter(model.race_id.in_(race_ids)).distinct()}
+        # Rows without a single position are placeholders from a fetch that
+        # failed upstream, so that session still counts as missing.
+        return {
+            row[0]
+            for row in db.query(model.race_id)
+            .filter(model.race_id.in_(race_ids), model.position.isnot(None))
+            .distinct()
+        }
 
     with_res, with_quali, with_sprint = done(RaceResult), done(QualifyingResult), done(SprintResult)
     for race in races:
@@ -177,8 +184,11 @@ def main() -> None:
                      max_retries=args.max_retries, gaps=gaps)
 
         # Newest first: recent seasons are what people open.
-        for year in range(args.to_year, args.from_year - 1, -1):
-            backfill_season(db, service, year, with_results=year >= args.results_from, unit=unit)
+        # Uncached, because a retry served from cache would repeat the same
+        # failed answer; finished work is skipped by the database check.
+        with fastf1.Cache.disabled():
+            for year in range(args.to_year, args.from_year - 1, -1):
+                backfill_season(db, service, year, with_results=year >= args.results_from, unit=unit)
     finally:
         db.close()
 

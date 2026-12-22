@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from app.models import RaceResult
 from scripts import backfill_history as bf
 from tests._seed import make_circuit, make_constructor, make_driver, make_race, make_race_result, make_season
 
@@ -97,6 +98,16 @@ class TestBackfillSeason:
         assert "2014 R1 results" not in labels
         assert "2014 R2 results" in labels
         assert {"2014 R1 qualifying", "2014 R2 qualifying", "2014 standings"} <= set(labels)
+
+    def test_placeholder_rows_count_as_missing(self, db_session):
+        self._season(db_session)
+        db_session.query(RaceResult).update({"position": None})
+        db_session.commit()
+        labels: list[str] = []
+
+        bf.backfill_season(db_session, MagicMock(), 2014, with_results=True, unit=lambda label, work: labels.append(label))
+
+        assert "2014 R1 results" in labels
 
     def test_entry_list_only_seasons_skip_results(self, db_session):
         self._season(db_session)

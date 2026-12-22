@@ -98,7 +98,11 @@ A new sport supplies a score function and one kit outline.
   sponsored `OfficialEventName`.
 - `/ask` answers are cached 24h (in-process LRU + DB table, both TTL'd) and
   carry three-state provenance derived from the SQL.
-- `Landing.svelte` hardcodes `SEASON` — bump each January.
+- `Landing.svelte` shows the current year's standings, falling back to last
+  season's until the new season has any.
+- When its results API is down, FastF1 returns drivers with no position or
+  status. The sync saves nothing for those, and "missing" checks look for rows
+  with a position, not just rows.
 
 ## Status (as of 2026-09-18)
 
