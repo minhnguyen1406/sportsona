@@ -9,15 +9,26 @@
    */
   import { onMount } from 'svelte';
   import Logo from '$lib/components/Logo.svelte';
-  import { type RaceResponse, type TitleMath, f1Api, statsApi } from '$lib/api';
+  import { ApiError, type RaceResponse, type TitleMath, f1Api, statsApi } from '$lib/api';
   import { formatDate } from '$lib/date';
 
-  const SEASON = new Date().getFullYear();
+  const THIS_YEAR = new Date().getFullYear();
   let tm = $state<TitleMath | null>(null);
   let next = $state<RaceResponse | null>(null);
 
+  /** From January until the first race there are no standings for the new
+   *  year, so show how last season ended instead of an empty table. */
+  async function latestTitleMath(): Promise<TitleMath> {
+    try {
+      return await statsApi.titleMath(THIS_YEAR);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return statsApi.titleMath(THIS_YEAR - 1);
+      throw err;
+    }
+  }
+
   onMount(async () => {
-    const [t, r] = await Promise.allSettled([statsApi.titleMath(SEASON), f1Api.listRacesBySeason(SEASON)]);
+    const [t, r] = await Promise.allSettled([latestTitleMath(), f1Api.listRacesBySeason(THIS_YEAR)]);
     if (t.status === 'fulfilled') tm = t.value;
     if (r.status === 'fulfilled') {
       const today = new Date().toISOString().slice(0, 10);
@@ -47,7 +58,7 @@
     <div class="surf">
       <div class="surf__hd">
         <span>The season right now</span>
-        <span class="r">{#if tm}Championship after round {tm.after_round}{:else}Formula 1 · {SEASON}{/if}</span>
+        <span class="r">{#if tm}{tm.season} championship after round {tm.after_round}{:else}Formula 1 · {THIS_YEAR}{/if}</span>
       </div>
       <div class="g2">
         <div class="tile" style="background: var(--sp-rose-500); box-shadow: none">
