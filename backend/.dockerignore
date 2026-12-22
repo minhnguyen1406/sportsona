@@ -37,6 +37,3 @@ cache/
 *.db
 *.sqlite3
 
-# Don't ignore alembic versions
-alembic/versions/*.py
-!alembic/versions/__init__.py
