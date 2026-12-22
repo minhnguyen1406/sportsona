@@ -2,7 +2,8 @@
 
 Treats every LLM-emitted SQL string as untrusted:
   - validate it as a single SELECT/WITH with no DDL/DML keywords
-  - run inside a read-only transaction with a hard statement timeout
+  - run inside a read-only transaction with a hard statement timeout, as a
+    database role that can only see the f1 schema (never accounts)
   - coerce result values to JSON-safe Python types
 """
 
@@ -29,10 +30,16 @@ _FORBIDDEN_KEYWORDS = (
     "grant", "revoke", "comment", "vacuum", "analyze", "reindex", "copy",
     "merge", "call", "do", "execute", "lock", "set", "reset", "savepoint",
     "rollback", "commit", "begin", "start",
+    # set_config() is SET in function form: it could undo the role switch.
+    "set_config",
 )
+# U&"..." spells identifiers with escapes, which would hide a keyword.
 _FORBIDDEN_RE = re.compile(
-    r"\b(" + "|".join(_FORBIDDEN_KEYWORDS) + r")\b", re.IGNORECASE
+    r"\b(" + "|".join(_FORBIDDEN_KEYWORDS) + r")\b|\bu&(?=['\"])", re.IGNORECASE
 )
+
+# Created by migration a3b4c5d6e7f8 with SELECT on the f1 schema only.
+READER_ROLE = "sportsona_reader"
 
 
 class SqlSafetyError(Exception):
@@ -109,6 +116,7 @@ def execute_read_only(
     try:
         db.execute(text(f"SET LOCAL statement_timeout = {timeout_ms}"))
         db.execute(text("SET TRANSACTION READ ONLY"))
+        db.execute(text(f"SET LOCAL ROLE {READER_ROLE}"))
         result = db.execute(text(sql))
         columns = list(result.keys())
         fetched = result.fetchmany(max_rows + 1)
