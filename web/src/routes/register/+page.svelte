@@ -34,7 +34,7 @@
       if (err instanceof ApiError) {
         error = err.detail;
       } else {
-        error = 'Network error — is the backend running on localhost:8000?';
+        error = "Can't reach Sportsona right now. Check your connection and try again.";
       }
     } finally {
       submitting = false;
