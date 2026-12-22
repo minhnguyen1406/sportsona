@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     # password-reset emails. Must be set per-environment in production.
     FRONTEND_URL: str = "http://localhost:5173"
 
+    # Browser origins allowed to call the API, comma-separated. Must include
+    # the deployed frontend's origin in production.
+    CORS_ORIGINS: str = "http://localhost:4000,http://localhost:5173"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        # Browsers send origins without a trailing slash, so one pasted from
+        # an address bar would otherwise never match.
+        return [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
     # Email delivery. When RESEND_API_KEY is set, verification and password-
     # reset emails go out via Resend; empty = log-only (dev default).
     RESEND_API_KEY: str = ""
