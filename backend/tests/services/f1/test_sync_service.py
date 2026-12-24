@@ -186,6 +186,40 @@ class TestSyncSeasonAggregate:
         }
 
 
+class TestFillDriverDetails:
+    def _entry(self, db, service, nationality, dob=None):
+        service._ensure_season(2024)
+        service._ensure_constructor_exists("haas", "Haas")
+        service._ensure_driver_exists("nico_hulkenberg", "Nico", "Hülkenberg", nationality, dob)
+        db.add(DriverEntry(season=2024, driver_id="nico_hulkenberg", constructor_id="haas"))
+        db.commit()
+
+    def _upstream(self, mock_ergast):
+        mock_ergast.get_driver_info.return_value = pd.DataFrame([
+            {"driverId": "hulkenberg", "givenName": "Nico", "familyName": "Hülkenberg",
+             "dateOfBirth": pd.Timestamp("1987-08-19"), "driverNationality": "German"},
+            {"driverId": "reserve", "givenName": "Friday", "familyName": "Reserve",
+             "dateOfBirth": pd.NaT, "driverNationality": "Dutch"},
+        ])
+
+    @pytest.mark.parametrize("stored", ["", None, "GER"])
+    def test_fills_blanks_and_replaces_country_codes(self, service, mock_ergast, db_session, stored):
+        self._entry(db_session, service, stored)
+        self._upstream(mock_ergast)
+
+        assert service.fill_driver_details(2024) == 1
+
+        driver = db_session.query(Driver).one()  # the unknown reserve is not added
+        assert (driver.nationality, driver.date_of_birth) == ("German", date(1987, 8, 19))
+
+    def test_complete_season_spends_no_request(self, service, mock_ergast, db_session):
+        self._entry(db_session, service, "German", date(1987, 8, 19))
+
+        assert service.fill_driver_details(2024) == 0
+
+        mock_ergast.get_driver_info.assert_not_called()
+
+
 # ---------------------------------------------------------------------------
 # _sync_schedule_modern
 # ---------------------------------------------------------------------------

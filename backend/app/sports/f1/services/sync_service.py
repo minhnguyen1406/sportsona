@@ -76,6 +76,11 @@ def _classification(session, label: str):
     return results
 
 
+def _needs_nationality(value: str | None) -> bool:
+    """True for a blank, or a country code ("GER") where the app shows "German"."""
+    return not value or (len(value) == 3 and value.isupper())
+
+
 def _lap_count(row) -> int | None:
     """Laps completed, from a FastF1 results row.
 
@@ -312,6 +317,7 @@ class F1DataService:
         races = self._sync_schedule_modern(year)
         drivers, constructors, entries = self._sync_drivers_modern(year)
         self.db.commit()
+        self.fill_driver_details(year)
 
         return {
             "year": year,
@@ -320,6 +326,40 @@ class F1DataService:
             "constructors": len(constructors),
             "driver_entries": len(entries)
         }
+
+    def fill_driver_details(self, year: int) -> int:
+        """Fill blank birth dates and nationalities for a season's drivers.
+
+        FastF1 has no birth dates and usually no nationality, so drivers first
+        seen through it are saved without them. Ergast has both for a whole
+        season in one request, which is only spent when something is missing.
+        Returns the number of drivers updated.
+        """
+        # Pre-2018 entry lists come from round 1, so a driver who arrived later
+        # that season is only found through their results.
+        entered = self.db.query(DriverEntry.driver_id).filter(DriverEntry.season == year)
+        raced = self.db.query(RaceResult.driver_id).join(Race).filter(Race.season == year)
+        incomplete = {
+            driver.driver_id: driver
+            for driver in self.db.query(Driver).filter(Driver.driver_id.in_(entered.union(raced)))
+            if driver.date_of_birth is None or _needs_nationality(driver.nationality)
+        }
+        if not incomplete:
+            return 0
+
+        updated = 0
+        for _, row in self.ergast.get_driver_info(season=year, limit=100).iterrows():
+            driver_id = self._resolve_driver_id(row['driverId'], row['givenName'], row['familyName'])
+            driver = incomplete.get(driver_id)
+            if driver is None:
+                continue
+            if driver.date_of_birth is None and pd.notna(row.get('dateOfBirth')):
+                driver.date_of_birth = pd.to_datetime(row['dateOfBirth']).date()
+            if _needs_nationality(driver.nationality) and pd.notna(row.get('driverNationality')):
+                driver.nationality = row['driverNationality']
+            updated += 1
+        self.db.commit()
+        return updated
 
     def _sync_historical_season(self, year: int) -> dict:
         """Sync season using Ergast API (pre-2018)."""
